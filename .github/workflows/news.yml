@@ -1,17 +1,15 @@
-# Reads new closure coverage from blogTO, Daily Hive and Toronto Restaurants (Stephanie
-# Dickison) twice a month, the day after the snapshot has rebuilt closure events, and
-# links it to them as evidence. All three publishers have given written permission; the
-# crawl is polite (one request at a time per site, 5+ seconds apart).
+# Reads closure coverage from blogTO, Daily Hive and Toronto Restaurants (Stephanie
+# Dickison) and links it to closure events as evidence. All three publishers have given
+# written permission; the crawl is polite (one request at a time per site, 5+ seconds
+# apart).
 #
-# Run by hand with "backfill" ticked to read all history (about 45 minutes). GitHub
-# emails on failure.
+# No longer scheduled: blogTO answers 403 to GitHub's runner IPs, so the twice-monthly
+# crawl runs on the home server (serv/projects/12-ripstaurant-news-crawler.md). Kept for
+# manual runs, which will fail on blogTO from here.
 
 name: News
 
 on:
-  schedule:
-    # 2nd and 16th at 14:00 UTC, after the snapshot's resolve and detect on the 1st and 15th.
-    - cron: "0 14 2,16 * *"
   workflow_dispatch:
     inputs:
       backfill:
