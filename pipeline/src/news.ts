@@ -98,13 +98,16 @@ type Crawled = { sources: NewSource[]; urls: number };
 /** blogTO's article pages run oldest to newest, so the last ones are the new ones. */
 async function crawlBlogto(backfill: boolean): Promise<Crawled> {
   const index = sitemapLocs(
-    await fetcher.text("https://www.blogto.com/sitemap.xml"),
+    await fetcher.text("https://www.blogto.com/sitemap.xml", { fresh: true }),
   );
   const pages = index.filter((url) => url.includes("sitemap-articles.xml"));
+  // The newest pages still gain articles, so they're never read from the cache.
+  const newest = pages.slice(-NEW_SITEMAP_PAGES);
   const sources: NewSource[] = [];
   let urls = 0;
-  for (const page of backfill ? pages : pages.slice(-NEW_SITEMAP_PAGES)) {
-    const entries = sitemapEntries(await fetcher.text(page), true);
+  for (const page of backfill ? pages : newest) {
+    const fresh = newest.includes(page);
+    const entries = sitemapEntries(await fetcher.text(page, { fresh }), true);
     urls += entries.length;
     for (const entry of entries) {
       if (!classify(entry)) continue;
@@ -122,14 +125,17 @@ async function crawlBlogto(backfill: boolean): Promise<Crawled> {
 /** Daily Hive's page 1 is the newest. Its sitemap has no titles or publish dates, only the slug. */
 async function crawlDailyHive(backfill: boolean): Promise<Crawled> {
   const index = sitemapLocs(
-    await fetcher.text("https://dailyhive.com/sitemap.xml"),
+    await fetcher.text("https://dailyhive.com/sitemap.xml", { fresh: true }),
   );
+  const newest = index.slice(0, NEW_SITEMAP_PAGES);
   const sources: NewSource[] = [];
   let urls = 0;
-  for (const page of backfill ? index : index.slice(0, NEW_SITEMAP_PAGES)) {
-    const entries = sitemapEntries(await fetcher.text(page), false).filter(
-      (entry) => entry.url.startsWith("https://dailyhive.com/toronto/"),
-    );
+  for (const page of backfill ? index : newest) {
+    const fresh = newest.includes(page);
+    const entries = sitemapEntries(
+      await fetcher.text(page, { fresh }),
+      false,
+    ).filter((entry) => entry.url.startsWith("https://dailyhive.com/toronto/"));
     urls += entries.length;
     for (const entry of entries) {
       if (!classify(entry)) continue;
@@ -167,6 +173,7 @@ const roundups: Step = {
   run: async (cityId, _store, { backfill }) => {
     const sitemap = await fetcher.text(
       "https://www.stephaniedickison.com/sitemap.xml",
+      { fresh: true },
     );
     const all = sitemapLocs(sitemap)
       .filter((url) => /\/articles\/open-closed-[a-z-]*news-/.test(url))

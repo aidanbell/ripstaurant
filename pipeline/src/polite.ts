@@ -1,7 +1,8 @@
 // A polite HTTP fetcher for crawling news sites we have permission to read: one request
 // at a time per host, a delay with jitter between requests, robots.txt honoured, backoff
 // on 429/5xx (Retry-After respected), and an abort after repeated failures. Responses are
-// cached on disk, so a re-run or a resumed backfill never asks a site for the same URL twice.
+// cached on disk, so a re-run or a resumed backfill never asks a site for the same URL twice
+// (except pages fetched with `fresh`, which change between runs).
 
 import { CryptoHasher, gunzipSync, gzipSync } from "bun";
 import { USER_AGENT } from "./ckan";
@@ -42,11 +43,14 @@ export class PoliteFetcher {
 
   constructor(private readonly opts: PoliteOptions) {}
 
-  /** The body of `url`, from the cache or the network. Throws if robots.txt disallows it. */
-  async text(url: string): Promise<string> {
+  /**
+   * The body of `url`, from the cache or the network. Throws if robots.txt disallows it.
+   * `fresh` skips the cached copy (and replaces it): for pages that change, like sitemaps.
+   */
+  async text(url: string, { fresh = false } = {}): Promise<string> {
     const path = this.cachePath(url);
     const cached = Bun.file(path);
-    if (await cached.exists())
+    if (!fresh && (await cached.exists()))
       return new TextDecoder().decode(gunzipSync(await cached.bytes()));
 
     const state = await this.host(new URL(url).host);
